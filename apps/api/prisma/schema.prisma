@@ -1,0 +1,350 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+
+enum AlertStatus {
+  PENDING
+  DISPATCHED
+  ESCALATING
+  ACKNOWLEDGED
+  RESOLVED
+  CANCELLED
+  UNACKNOWLEDGED
+  EXPIRED
+
+  @@map("alert_status")
+}
+
+enum TriggerType {
+  VOICE
+  MANUAL
+  SAFE_WALK_EXPIRED
+  SILENT
+  DURESS
+
+  @@map("trigger_type")
+}
+
+enum WalkStatus {
+  ACTIVE
+  GRACE
+  ALERTED
+  COMPLETED
+
+  @@map("walk_status")
+}
+
+enum ConsentStatus {
+  PENDING
+  ACCEPTED
+  OPTED_OUT
+
+  @@map("consent_status")
+}
+
+enum OtpPurpose {
+  SIGNUP
+  PASSWORD_RESET
+
+  @@map("otp_purpose")
+}
+
+enum RunStatus {
+  RUNNING
+  ACKNOWLEDGED
+  EXHAUSTED
+  STOPPED
+
+  @@map("run_status")
+}
+
+enum StepOutcome {
+  ACKNOWLEDGED
+  DECLINED
+  NO_RESPONSE
+  FAILED
+
+  @@map("step_outcome")
+}
+
+enum LinkScope {
+  ALERT
+  WALK
+  CONSENT
+
+  @@map("link_scope")
+}
+
+enum DeliveryChannel {
+  SMS
+  PUSH
+
+  @@map("delivery_channel")
+}
+
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+
+  @@map("delivery_status")
+}
+
+enum OwnerType {
+  USER
+  CONTACT
+
+  @@map("owner_type")
+}
+
+// ---------- Identity ----------
+
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phoneE164       String    @unique @map("phone_e164")
+  name            String
+  passwordHash    String    @map("password_hash")
+  phoneVerifiedAt DateTime? @map("phone_verified_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  settings       UserSettings?
+  refreshTokens  RefreshToken[]
+  contacts       Contact[]
+  alerts         Alert[]
+  walks          SafeWalkSession[]
+  locationPoints LocationPoint[]
+  consents       Consent[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  userId               String  @id @map("user_id") @db.Uuid
+  cancelWindowS        Int     @default(10) @map("cancel_window_s")
+  ackWindowS           Int     @default(120) @map("ack_window_s")
+  graceS               Int     @default(60) @map("grace_s")
+  alarmDuringCountdown Boolean @default(true) @map("alarm_during_countdown")
+  notifyTogether       Boolean @default(true) @map("notify_together") // ASSUMED
+  safePhrase           String? @map("safe_phrase")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model OtpChallenge {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phoneE164  String     @map("phone_e164")
+  purpose    OtpPurpose // ASSUMED
+  codeHash   String     @map("code_hash")
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3) // ASSUMED (resend cooldown)
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(3) // ASSUMED
+
+  @@index([phoneE164, createdAt])
+  @@map("otp_challenges")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ---------- Contacts ----------
+
+model Contact {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  name          String
+  phoneE164     String        @map("phone_e164")
+  relationship  String
+  priority      Int
+  consentStatus ConsentStatus @default(PENDING) @map("consent_status")
+  optedOutAt    DateTime?     @map("opted_out_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, phoneE164])
+  @@index([userId, priority])
+  @@map("contacts")
+}
+
+// ---------- Alerts ----------
+
+model Alert {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String      @map("user_id") @db.Uuid
+  clientRequestId String      @unique @map("client_request_id")
+  triggerType     TriggerType @map("trigger_type")
+  status          AlertStatus @default(PENDING)
+  dispatchAt      DateTime    @map("dispatch_at") @db.Timestamptz(3)
+  resolvedAt      DateTime?   @map("resolved_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events AlertEvent[]
+
+  @@index([userId, status])
+  @@map("alerts")
+}
+
+model AlertEvent {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alertId String   @map("alert_id") @db.Uuid
+  type    String
+  data    Json?
+  at      DateTime @default(now()) @db.Timestamptz(3)
+
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@index([alertId, at])
+  @@map("alert_events")
+}
+
+// ---------- Escalation (alert_id and contact_id are plain ids, no cross-module FK) ----------
+
+model EscalationRun {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alertId      String    @unique @map("alert_id") @db.Uuid
+  currentLevel Int       @default(1) @map("current_level")
+  status       RunStatus @default(RUNNING)
+  nextCheckAt  DateTime? @map("next_check_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, nextCheckAt])
+  @@map("escalation_runs")
+}
+
+model EscalationStep {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alertId    String       @map("alert_id") @db.Uuid
+  contactId  String       @map("contact_id") @db.Uuid
+  level      Int
+  notifiedAt DateTime?    @map("notified_at") @db.Timestamptz(3)
+  ackedAt    DateTime?    @map("acked_at") @db.Timestamptz(3)
+  outcome    StepOutcome?
+
+  @@unique([alertId, contactId, level])
+  @@map("escalation_steps")
+}
+
+// ---------- Safe-Walk ----------
+
+model SafeWalkSession {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  status         WalkStatus @default(ACTIVE)
+  label          String?
+  shareLocation  Boolean    @default(false) @map("share_location") // ASSUMED
+  contactIds     String[]   @map("contact_ids") @db.Uuid // ASSUMED
+  startedAt      DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
+  expiresAt      DateTime   @map("expires_at") @db.Timestamptz(3)
+  graceS         Int        @default(60) @map("grace_s")
+  extensionCount Int        @default(0) @map("extension_count")
+  alertId        String?    @map("alert_id") @db.Uuid
+  endedAt        DateTime?  @map("ended_at") @db.Timestamptz(3) // ASSUMED
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt])
+  @@index([userId])
+  @@map("safe_walk_sessions")
+}
+
+// ---------- Tracking ----------
+
+model TrackingLink {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  scope     LinkScope
+  alertId   String?   @map("alert_id") @db.Uuid
+  walkId    String?   @map("walk_id") @db.Uuid
+  contactId String?   @map("contact_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([alertId])
+  @@index([walkId])
+  @@map("tracking_links")
+}
+
+model LocationPoint {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid // ASSUMED (makes account deletion simple)
+  alertId    String?  @map("alert_id") @db.Uuid
+  walkId     String?  @map("walk_id") @db.Uuid
+  lat        Float
+  lng        Float
+  accuracyM  Float?   @map("accuracy_m")
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([alertId, recordedAt])
+  @@index([walkId, recordedAt])
+  @@index([recordedAt])
+  @@map("location_points")
+}
+
+// ---------- Notifications ----------
+
+model NotificationDelivery {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stepId         String?         @map("step_id") @db.Uuid
+  channel        DeliveryChannel
+  status         DeliveryStatus  @default(QUEUED)
+  attempts       Int             @default(0)
+  providerMsgId  String?         @map("provider_msg_id")
+  idempotencyKey String          @unique @map("idempotency_key")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([stepId])
+  @@map("notification_deliveries")
+}
+
+model PushSubscription {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerType OwnerType @map("owner_type")
+  ownerId   String    @map("owner_id") @db.Uuid
+  endpoint  String    @unique
+  keys      Json
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ownerType, ownerId])
+  @@map("push_subscriptions")
+}
+
+// ---------- History and privacy ----------
+
+model Consent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  version    String
+  acceptedAt DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, version])
+  @@map("consents")
+}
