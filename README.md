@@ -19,12 +19,14 @@ A web-based emergency alert system designed to help women in danger situations. 
 ## 📋 Tech Stack
 
 ### Backend
+
 - **Node.js** - Runtime environment
 - **Express.js** - Web framework
 - **SQLite** - Database for storing contacts and alerts
 - **CORS** - Cross-origin resource sharing
 
 ### Frontend
+
 - **React** - UI library
 - **Tailwind CSS** - Utility-first CSS framework
 - **Axios** - HTTP client for API calls
@@ -34,6 +36,7 @@ A web-based emergency alert system designed to help women in danger situations. 
 ## 🚀 Quick Start
 
 ### Prerequisites
+
 - Node.js (v14 or higher)
 - npm or yarn
 - Modern web browser with microphone support
@@ -41,16 +44,19 @@ A web-based emergency alert system designed to help women in danger situations. 
 ### Backend Setup
 
 1. Navigate to the backend directory:
+
 ```bash
 cd backend
 ```
 
 2. Install dependencies:
+
 ```bash
 npm install
 ```
 
 3. Start the backend server:
+
 ```bash
 npm start
 ```
@@ -60,16 +66,19 @@ The backend will run on `http://localhost:5000`
 ### Frontend Setup
 
 1. Navigate to the frontend directory:
+
 ```bash
 cd frontend
 ```
 
 2. Install dependencies:
+
 ```bash
 npm install
 ```
 
 3. Start the React development server:
+
 ```bash
 npm start
 ```
@@ -122,28 +131,33 @@ The frontend will run on `http://localhost:3000`
 ## 📱 API Endpoints
 
 ### Contacts
+
 - `GET /api/contacts` - Get all emergency contacts
 - `POST /api/contacts` - Add new contact
 - `DELETE /api/contacts/:id` - Delete contact
 
 ### Emergency
+
 - `POST /api/emergency-alert` - Send emergency alert with location
 - `GET /api/alerts` - Get alert history
 
 ## 🛠️ Troubleshooting
 
 ### Voice Recognition not working
+
 - Check microphone permissions
 - Try using a supported browser
 - Speak clearly and loudly
 - Say "HELP" clearly
 
 ### Location not available
+
 - Allow browser permission to access location
 - Check if geolocation is enabled on your device
 - Try using HTTPS (required for geolocation)
 
 ### Backend connection issues
+
 - Ensure backend is running on port 5000
 - Check CORS settings
 - Verify frontend `.env.local` has correct API URL
@@ -151,12 +165,14 @@ The frontend will run on `http://localhost:3000`
 ## 📝 Environment Variables
 
 ### Backend (.env)
+
 ```
 PORT=5000
 NODE_ENV=development
 ```
 
 ### Frontend (.env.local)
+
 ```
 REACT_APP_API_URL=http://localhost:5000/api
 ```

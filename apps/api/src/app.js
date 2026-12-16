@@ -13,7 +13,16 @@ import * as tracking from './modules/tracking/http/routes.js';
 import * as notifications from './modules/notifications/http/routes.js';
 import * as history from './modules/history/http/routes.js';
 
-const modules = [identity, contacts, alerts, escalation, safewalk, tracking, notifications, history];
+const modules = [
+  identity,
+  contacts,
+  alerts,
+  escalation,
+  safewalk,
+  tracking,
+  notifications,
+  history,
+];
 /** Ready means the database answers. Tests pass their own fake instead. */
 const defaultCheckDb = () => getDb().$queryRaw`SELECT 1`;
 
@@ -42,7 +51,9 @@ export function buildApp({ checkDb = defaultCheckDb } = {}) {
   for (const m of modules) api.use(m.basePath, m.router);
   app.use('/api', api);
 
-  app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } }));
+  app.use((_req, res) =>
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } }),
+  );
   app.use(errorHandler);
   return app;
 }
