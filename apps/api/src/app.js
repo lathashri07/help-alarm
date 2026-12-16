@@ -1,7 +1,7 @@
 import express from 'express';
 import pinoHttp from 'pino-http';
 import { randomUUID } from 'node:crypto';
-import { logger, errorHandler } from './platform/index.js';
+import { logger, errorHandler, getDb } from './platform/index.js';
 import { securityMiddleware, globalRateLimit } from './platform/security.js';
 
 import * as identity from './modules/identity/http/routes.js';
@@ -14,15 +14,27 @@ import * as notifications from './modules/notifications/http/routes.js';
 import * as history from './modules/history/http/routes.js';
 
 const modules = [identity, contacts, alerts, escalation, safewalk, tracking, notifications, history];
+/** Ready means the database answers. Tests pass their own fake instead. */
+const defaultCheckDb = () => getDb().$queryRaw`SELECT 1`;
 
-export function buildApp() {
+export function buildApp({ checkDb = defaultCheckDb } = {}) {
   const app = express();
   app.set('trust proxy', 1);
   app.use(pinoHttp({ logger, genReqId: () => randomUUID() }));
   app.use(securityMiddleware);
   app.use(express.json({ limit: '100kb' }));
 
+  // Health: the process is alive. Ready: it can also reach the database.
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/readyz', async (req, res) => {
+    try {
+      await checkDb();
+      res.json({ status: 'ready' });
+    } catch (err) {
+      req.log.error({ err }, 'readiness check failed');
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
 
   // Everything under /api is rate limited. Module routers are mounted here in the next half.
   const api = express.Router();
