@@ -25,6 +25,10 @@
     "prepare": "husky",
     "test": "npm run test --workspaces --if-present"
   },
+  "overrides": {
+    "effect": "^3.22.6",
+    "deepmerge-ts": "^8.0.2"
+  },
   "lint-staged": {
     "*.{js,jsx,cjs}": [
       "eslint --fix",
