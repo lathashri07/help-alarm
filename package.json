@@ -17,9 +17,35 @@
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:psql": "docker compose exec db psql -U helpalarm -d helpalarm",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check && npm run depcruise && npm test",
+    "prepare": "husky",
     "test": "npm run test --workspaces --if-present"
   },
+  "overrides": {
+    "effect": "^3.22.6",
+    "deepmerge-ts": "^8.0.2"
+  },
+  "lint-staged": {
+    "*.{js,jsx,cjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,css,yml,yaml}": "prettier --write"
+  },
   "devDependencies": {
-    "dependency-cruiser": "^16.10.4"
+    "@eslint/js": "^9.39.5",
+    "dependency-cruiser": "^16.10.4",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.10.3"
   }
 }

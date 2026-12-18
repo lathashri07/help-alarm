@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+# A new push to the same branch cancels the older, now-useless run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The workflow can only read the repo. Nothing here needs more.
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, format, boundaries, tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Generate the Prisma client
+        run: npm run db:generate -w apps/api
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run depcruise
+      - run: npm test
+      - run: npm run build
+
+  migrations:
+    name: Migrations apply to an empty Postgres
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: helpalarm
+          POSTGRES_PASSWORD: helpalarm
+          POSTGRES_DB: helpalarm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U helpalarm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://helpalarm:helpalarm@localhost:5432/helpalarm
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Apply every migration
+        run: npx prisma migrate deploy
+        working-directory: apps/api
+      - name: Confirm nothing is pending
+        run: npx prisma migrate status
+        working-directory: apps/api
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # scan the whole history, not just the last commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  main-guard:
+    name: Only develop may merge into main
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ]; then
+            echo "Pull requests into main must come from develop (this one comes from $HEAD_REF)."
+            exit 1
+          fi
