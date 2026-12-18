@@ -88,3 +88,17 @@ jobs:
           node-version-file: .nvmrc
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  main-guard:
+    name: Only develop may merge into main
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ]; then
+            echo "Pull requests into main must come from develop (this one comes from $HEAD_REF)."
+            exit 1
+          fi
