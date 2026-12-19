@@ -41,3 +41,6 @@ Short records of why the project is built the way it is. Add a row when a decisi
 | Free hosting | The worker must stay awake for timers. Choose the host in Phase 10                                                     |
 | Map tiles    | Public OpenStreetMap tiles have a usage policy. A tile provider may be needed at launch                                |
 | Prisma 7     | Plan the migration, then remove the `overrides` (see P3)                                                               |
+
+P12: SmsProvider and PhoneVerifier interfaces live in platform/, with Fake and real adapters. Identity and Notifications both use them.
+P13: Phase 6 builds one vertical slice per module, in the order identity, contacts, notifications, alerts, tracking, escalation, safewalk, history. The real OTP provider is chosen at the end of 6.2.
