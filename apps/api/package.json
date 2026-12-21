@@ -9,6 +9,7 @@
     "start:worker": "node src/worker.js",
     "start": "node src/main.js",
     "test": "vitest run",
+    "test:int": "vitest run --config vitest.integration.config.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio"
