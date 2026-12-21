@@ -60,3 +60,8 @@ Rules Prisma cannot express (partial unique indexes, CHECK constraints, triggers
 - Dependabot opens weekly update PRs against `develop`.
 - CI fails on high-severity advisories in production dependencies (`npm audit`).
 - A forced version in `overrides` (root `package.json`) must be explained in `docs/decisions.md`, with a note on when to remove it.
+
+- **Tests.** Unit tests (`*.test.js`) need no database and call `buildApp()` with fakes.
+  Integration tests (`*.int.test.js`) use a real PostgreSQL test database; start it with
+  `npm run db:up` and `npm run db:test:create`, then run `npm run test:int`. Call
+  `resetDb()` in `beforeEach`.
