@@ -102,3 +102,34 @@ jobs:
             echo "Pull requests into main must come from develop (this one comes from $HEAD_REF)."
             exit 1
           fi
+
+  integration:
+    name: Integration tests (real Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: helpalarm
+          POSTGRES_PASSWORD: helpalarm
+          POSTGRES_DB: helpalarm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U helpalarm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://helpalarm:helpalarm@localhost:5432/helpalarm_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Generate the Prisma client
+        run: npm run db:generate -w apps/api
+      - name: Run integration tests
+        run: npm run test:int -w apps/api
