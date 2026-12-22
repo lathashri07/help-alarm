@@ -25,7 +25,7 @@
     "jsonwebtoken": "^9.0.3",
     "libphonenumber-js": "^1.13.19",
     "pg-boss": "^10.4.2",
-    "pino": "^9.6.0",
+    "pino": "^10.4.0",
     "pino-http": "^10.4.0",
     "zod": "^4.6.7"
   },
