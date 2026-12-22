@@ -15,3 +15,18 @@ export const globalRateLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+/** Tighter limit for sensitive routes (OTP, login). Switched off in tests. */
+export function strictRateLimit({ windowMs, limit }) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => config.NODE_ENV === 'test',
+    handler: (_req, res) =>
+      res
+        .status(429)
+        .json({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again soon.' } }),
+  });
+}

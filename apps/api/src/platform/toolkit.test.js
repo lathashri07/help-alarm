@@ -14,6 +14,7 @@ import {
   setClock,
   signAccessToken,
   validate,
+  signPurposeToken,
 } from './index.js';
 
 function makeApp() {
@@ -91,6 +92,12 @@ describe('requireAuth', () => {
     const res = await request(app).get('/me').set('Authorization', `Bearer ${expired}`);
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('INVALID_TOKEN');
+  });
+
+  it('rejects a signup token used as a login token', async () => {
+    const signup = signPurposeToken('signup', '+919876543210', '10m');
+    const res = await request(app).get('/me').set('Authorization', `Bearer ${signup}`);
+    expect(res.status).toBe(401);
   });
 });
 

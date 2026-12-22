@@ -15,6 +15,11 @@ export class FakeSmsProvider {
     const providerMessageId = `fake-${this.sent.length + 1}`;
     this.sent.push({ to, body, idempotencyKey, providerMessageId });
     logger.info({ to, body }, 'FAKE SMS (not really sent)');
+    if (config.NODE_ENV === 'development') {
+      console.info(
+        `\n\x1b[43m\x1b[30m FAKE SMS \x1b[0m \x1b[33m-> ${to}:\x1b[0m \x1b[1m${body}\x1b[0m\n`,
+      );
+    }
     return { providerMessageId };
   }
 
