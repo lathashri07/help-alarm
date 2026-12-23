@@ -18,3 +18,26 @@ export const registerBody = z.object({
   // bcrypt only reads the first 72 bytes, so longer passwords would be silently cut.
   password: z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.'),
 });
+
+export const loginBody = z.object({
+  phone: phoneSchema,
+  password: z.string().min(1, 'Enter your password.').max(72),
+});
+
+// .strict() rejects unknown keys, so a body like { userId: "someone-else" } is an error, not ignored.
+export const updateMeBody = z
+  .object({ name: z.string().trim().min(1, 'Enter your name.').max(80) })
+  .strict();
+
+// Ranges for cancel window and grace are my assumption; ack window is 1 to 10 min (Phase 3).
+export const updateSettingsBody = z
+  .object({
+    cancelWindowS: z.number().int().min(5).max(30),
+    ackWindowS: z.number().int().min(60).max(600),
+    graceS: z.number().int().min(30).max(120),
+    alarmDuringCountdown: z.boolean(),
+    notifyTogether: z.boolean(),
+  })
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Send at least one setting to change.');

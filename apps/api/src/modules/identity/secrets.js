@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { config } from '../../platform/index.js';
 
 export const OTP_LENGTH = 6;
@@ -29,3 +29,17 @@ export function otpMatches(phone, code, storedHash) {
 const COST = config.NODE_ENV === 'test' ? 4 : 12; // slow on purpose in production, fast in tests
 export const hashPassword = (password) => bcrypt.hash(password, COST);
 export const verifyPassword = (password, hash) => bcrypt.compare(password, hash);
+
+/** 48 random bytes: unguessable, so a fast hash is enough to store it. */
+export const generateRefreshToken = () => randomBytes(48).toString('base64url');
+export const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+
+/**
+ * Login for an unknown phone number must take as long as login with a wrong password,
+ * otherwise response time reveals which numbers have accounts.
+ */
+let dummyHash;
+export async function burnPasswordCheck(password) {
+  dummyHash ??= await hashPassword('dummy-password-for-timing');
+  await verifyPassword(password, dummyHash);
+}

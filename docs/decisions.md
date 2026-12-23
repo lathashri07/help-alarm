@@ -42,5 +42,10 @@ Short records of why the project is built the way it is. Add a row when a decisi
 | Map tiles    | Public OpenStreetMap tiles have a usage policy. A tile provider may be needed at launch                                |
 | Prisma 7     | Plan the migration, then remove the `overrides` (see P3)                                                               |
 
-P12: SmsProvider and PhoneVerifier interfaces live in platform/, with Fake and real adapters. Identity and Notifications both use them.
-P13: Phase 6 builds one vertical slice per module, in the order identity, contacts, notifications, alerts, tracking, escalation, safewalk, history. The real OTP provider is chosen at the end of 6.2.
+- **P13: SmsProvider and PhoneVerifier interfaces live in platform/,** with Fake and real adapters. Identity and Notifications both use them.**
+
+- **P14: Phase 6 builds one vertical slice per module,** in the order identity, contacts, notifications, alerts, tracking, escalation, safewalk, history. The real OTP provider is chosen at the end of 6.2.
+
+- **P15: A registered phone number gets an explicit "already has an account" response at sign-up.** We accept the small enumeration risk, limited by the per-IP and per-phone caps.
+
+- **P16: The refresh token lives in an httpOnly, SameSite=Strict cookie scoped to /api/auth, valid for 30 days, rotated on every use.** A replay outside the 10 s grace window revokes all of that user's tokens. Revisit in Phase 10: Strict only works if the web app and the API share a site, so we'll serve them under one domain or change this deliberately.

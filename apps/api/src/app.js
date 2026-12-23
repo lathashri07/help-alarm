@@ -12,6 +12,7 @@ import * as safewalk from './modules/safewalk/http/routes.js';
 import * as tracking from './modules/tracking/http/routes.js';
 import * as notifications from './modules/notifications/http/routes.js';
 import * as history from './modules/history/http/routes.js';
+import cookieParser from 'cookie-parser';
 
 const modules = [
   identity,
@@ -32,6 +33,7 @@ export function buildApp({ checkDb = defaultCheckDb } = {}) {
   app.use(pinoHttp({ logger, genReqId: () => randomUUID() }));
   app.use(securityMiddleware);
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   // Health: the process is alive. Ready: it can also reach the database.
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));

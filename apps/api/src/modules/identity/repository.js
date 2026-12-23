@@ -39,3 +39,24 @@ export const createUserWithSettings = ({ phoneE164, name, passwordHash, verified
   getDb().user.create({
     data: { phoneE164, name, passwordHash, phoneVerifiedAt: verifiedAt, settings: { create: {} } },
   });
+
+export const createRefreshToken = (data) => getDb().refreshToken.create({ data });
+export const findRefreshToken = (tokenHash) =>
+  getDb().refreshToken.findUnique({ where: { tokenHash } });
+
+/** Revokes one token. Returns false if it was already revoked (another request won). */
+export async function revokeRefreshToken(id, at) {
+  const result = await getDb().refreshToken.updateMany({
+    where: { id, revokedAt: null },
+    data: { revokedAt: at },
+  });
+  return result.count === 1;
+}
+
+export const revokeAllRefreshTokens = (userId, at) =>
+  getDb().refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at } });
+
+export const updateUser = (id, data) => getDb().user.update({ where: { id }, data });
+
+export const updateSettings = (userId, data) =>
+  getDb().userSettings.upsert({ where: { userId }, update: data, create: { userId, ...data } });
