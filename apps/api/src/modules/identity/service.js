@@ -1,4 +1,3 @@
-// Business rules for identity. Calls its own repository and other modules' index.js only.
 import {
   AppError,
   clock,
@@ -8,21 +7,62 @@ import {
   verifyPurposeToken,
 } from '../../platform/index.js';
 import * as repo from './repository.js';
-import { generateOtp, hashOtp, hashPassword, otpMatches } from './secrets.js';
+import {
+  burnPasswordCheck,
+  generateOtp,
+  generateRefreshToken,
+  hashOtp,
+  hashPassword,
+  hashToken,
+  otpMatches,
+  verifyPassword,
+} from './secrets.js';
 
 const OTP_TTL_S = 300; // 5 minutes
 const RESEND_COOLDOWN_S = 60;
 const MAX_ATTEMPTS = 5;
 const MAX_CODES_PER_HOUR = 5;
 const SIGNUP_TOKEN_TTL = '10m';
+const REFRESH_TTL_S = 30 * 24 * 3600; // 30 days
+const REFRESH_REUSE_GRACE_S = 10; // two tabs may refresh with the same token at once
 
 const otpInvalid = () =>
   new AppError(400, 'OTP_INVALID', 'That code is wrong or has expired. Ask for a new one.');
 const otpLocked = () =>
   new AppError(429, 'OTP_LOCKED', 'Too many wrong attempts. Ask for a new code.');
+const invalidCredentials = () =>
+  new AppError(401, 'INVALID_CREDENTIALS', 'Phone number or password is wrong.');
+const sessionExpired = () =>
+  new AppError(401, 'SESSION_EXPIRED', 'Your session has expired. Log in again.');
 
 const publicUser = (user) => ({ id: user.id, name: user.name, phone: user.phoneE164 });
+const publicSettings = (s) => ({
+  cancelWindowS: s.cancelWindowS,
+  ackWindowS: s.ackWindowS,
+  graceS: s.graceS,
+  alarmDuringCountdown: s.alarmDuringCountdown,
+  notifyTogether: s.notifyTogether,
+});
 
+/** Creates the refresh token (stored hashed) and the short-lived access token. */
+async function startSession(user) {
+  const refreshToken = generateRefreshToken();
+  const refreshExpiresAt = clock.plusSeconds(REFRESH_TTL_S);
+  await repo.createRefreshToken({
+    userId: user.id,
+    tokenHash: hashToken(refreshToken),
+    expiresAt: refreshExpiresAt,
+    createdAt: clock.now(),
+  });
+  return {
+    user: publicUser(user),
+    accessToken: signAccessToken(user.id),
+    refreshToken,
+    refreshExpiresAt,
+  };
+}
+
+// ---------- OTP and sign-up ----------
 export async function requestOtp({ phone, purpose }) {
   if (purpose === 'SIGNUP' && (await repo.findUserByPhone(phone))) {
     throw new AppError(409, 'PHONE_TAKEN', 'This number already has an account. Log in instead.');
@@ -63,18 +103,15 @@ export async function requestOtp({ phone, purpose }) {
     idempotencyKey: `otp:${challenge.id}`,
   });
 
-  // The code itself is never returned to the client.
   return { expiresInS: OTP_TTL_S, resendInS: RESEND_COOLDOWN_S };
 }
 
 export async function verifyOtp({ phone, purpose, code }) {
   const challenge = await repo.latestChallenge(phone, purpose);
   const now = clock.now();
-  // Same message for "no code", "used", "expired" and "wrong", so nothing leaks.
   if (!challenge || challenge.consumedAt || challenge.expiresAt <= now) throw otpInvalid();
   if (challenge.attempts >= MAX_ATTEMPTS) throw otpLocked();
 
-  // Count the guess BEFORE checking it, so parallel guesses cannot beat the limit.
   if (!(await repo.recordAttempt(challenge.id, MAX_ATTEMPTS))) throw otpLocked();
 
   if (!otpMatches(phone, code, challenge.codeHash)) {
@@ -105,12 +142,71 @@ export async function register({ signupToken, name, password }) {
       verifiedAt: clock.now(),
     });
   } catch (err) {
-    // P2002 = unique rule broken: this phone already has an account (token reused).
     if (err.code === 'P2002')
       throw new AppError(409, 'PHONE_TAKEN', 'This number already has an account.');
     throw err;
   }
-  return { user: publicUser(user), accessToken: signAccessToken(user.id) };
+  return startSession(user);
+}
+
+// ---------- Login, refresh, logout ----------
+export async function login({ phone, password }) {
+  const user = await repo.findUserByPhone(phone);
+  if (!user) {
+    await burnPasswordCheck(password);
+    throw invalidCredentials(); // same answer as a wrong password
+  }
+  if (!(await verifyPassword(password, user.passwordHash))) throw invalidCredentials();
+  return startSession(user);
+}
+
+export async function refreshSession(refreshToken) {
+  if (!refreshToken) throw sessionExpired();
+  const now = clock.now();
+  const row = await repo.findRefreshToken(hashToken(refreshToken));
+  if (!row) throw sessionExpired();
+
+  if (row.revokedAt) {
+    // An already-used token came back. Inside the grace window it is a tab race;
+    // later than that we assume the token was copied and end every session.
+    if ((now - row.revokedAt) / 1000 > REFRESH_REUSE_GRACE_S) {
+      await repo.revokeAllRefreshTokens(row.userId, now);
+    }
+    throw sessionExpired();
+  }
+  if (row.expiresAt <= now) throw sessionExpired();
+  if (!(await repo.revokeRefreshToken(row.id, now))) throw sessionExpired(); // lost a race
+
+  const user = await repo.findUserById(row.userId);
+  if (!user) throw sessionExpired();
+  return startSession(user);
+}
+
+export async function logout(refreshToken) {
+  if (!refreshToken) return;
+  const row = await repo.findRefreshToken(hashToken(refreshToken));
+  if (row && !row.revokedAt) await repo.revokeRefreshToken(row.id, clock.now());
+}
+
+// ---------- Profile and settings ----------
+export async function getMe(userId) {
+  const user = await repo.findUserById(userId);
+  if (!user) throw new AppError(401, 'UNAUTHENTICATED', 'Log in to continue.');
+  return publicUser(user);
+}
+
+export async function updateMe(userId, { name }) {
+  return publicUser(await repo.updateUser(userId, { name }));
+}
+
+export async function getMySettings(userId) {
+  const settings = await repo.findSettings(userId);
+  if (!settings) throw new AppError(404, 'NOT_FOUND', 'Settings not found.');
+  return publicSettings(settings);
+}
+
+export async function updateMySettings(userId, changes) {
+  return publicSettings(await repo.updateSettings(userId, changes));
 }
 
 // ---- Public API (exported through index.js) ----
