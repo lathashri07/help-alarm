@@ -1,17 +1,17 @@
 /**
  * Route map = the Phase 4 design boards.
  * `area`: 'public' (no login, no shell), 'auth' (login flow), 'app' (logged-in shell),
- *         'alert' (full-screen alert flow).
+ *         'alert' (full-screen alert flow), guest, onboarding.
  */
 export const routes = [
   // 1. Get in
-  { id: '1.2', path: '/login', title: 'Log in', area: 'auth' },
-  { id: '1.3', path: '/forgot-password', title: 'Forgot password', area: 'auth' },
-  { id: '1.4', path: '/signup', title: 'Sign up', area: 'auth' },
-  { id: '1.5', path: '/verify', title: 'Verify phone (OTP)', area: 'auth' },
-  { id: '1.6', path: '/create-password', title: 'Create password', area: 'auth' },
+  { id: '1.2', path: '/login', title: 'Log in', area: 'guest' },
+  { id: '1.3', path: '/forgot-password', title: 'Forgot password', area: 'guest' },
+  { id: '1.4', path: '/signup', title: 'Sign up', area: 'guest' },
+  { id: '1.5', path: '/verify', title: 'Verify phone (OTP)', area: 'guest' },
+  { id: '1.6', path: '/create-password', title: 'Create password', area: 'guest' },
   // 2. First run
-  { id: '2.1', path: '/permissions', title: 'Permissions', area: 'auth' },
+  { id: '2.1', path: '/permissions', title: 'Permissions', area: 'onboarding' },
   { id: '2.2', path: '/circle', title: 'My circle', area: 'app', tab: 'Circle' },
   { id: '2.3', path: '/circle/new', title: 'Add contact', area: 'app', tab: 'Circle' },
   { id: '2.4', path: '/', title: 'Dashboard', area: 'app', tab: 'Home' },
