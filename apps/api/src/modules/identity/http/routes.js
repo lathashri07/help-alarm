@@ -13,6 +13,7 @@ import {
   registerBody,
   updateMeBody,
   updateSettingsBody,
+  resetPasswordBody,
 } from '../schemas.js';
 import * as service from '../service.js';
 
@@ -117,4 +118,14 @@ router.patch(
   requireAuth,
   validate({ body: updateSettingsBody }),
   asyncHandler(async (req, res) => res.json(await service.updateMySettings(req.user.id, req.body))),
+);
+
+router.post(
+  '/auth/password/reset',
+  authLimiter,
+  validate({ body: resetPasswordBody }),
+  asyncHandler(async (req, res) => {
+    await service.resetPassword(req.body);
+    res.status(204).end(); // the user logs in again with the new password
+  }),
 );

@@ -24,9 +24,9 @@ export function verifyAccessToken(token) {
 }
 
 /** Single-purpose tokens such as 'signup'. They can never be used as login tokens. */
-export function signPurposeToken(purpose, subject, expiresIn) {
+export function signPurposeToken(purpose, subject, expiresIn, claims = {}) {
   if (purpose === 'access') throw new Error('Use signAccessToken for access tokens.');
-  return jwt.sign({}, config.JWT_ACCESS_SECRET, {
+  return jwt.sign(claims, config.JWT_ACCESS_SECRET, {
     subject,
     issuer: ISSUER,
     audience: purpose,
