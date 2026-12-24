@@ -60,3 +60,22 @@ export const updateUser = (id, data) => getDb().user.update({ where: { id }, dat
 
 export const updateSettings = (userId, data) =>
   getDb().userSettings.upsert({ where: { userId }, update: data, create: { userId, ...data } });
+
+/**
+ * Sets a new password only if the old one is still in place, and ends every session,
+ * all in one transaction. Returns false if someone else changed the password first.
+ */
+export function changePassword(userId, oldHash, newHash, at) {
+  return getDb().$transaction(async (tx) => {
+    const result = await tx.user.updateMany({
+      where: { id: userId, passwordHash: oldHash },
+      data: { passwordHash: newHash },
+    });
+    if (result.count !== 1) return false;
+    await tx.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: at },
+    });
+    return true;
+  });
+}

@@ -43,3 +43,6 @@ export async function burnPasswordCheck(password) {
   dummyHash ??= await hashPassword('dummy-password-for-timing');
   await verifyPassword(password, dummyHash);
 }
+
+/** A short fingerprint of a password hash. It changes whenever the password changes. */
+export const passwordFingerprint = (passwordHash) => hashToken(passwordHash).slice(0, 16);

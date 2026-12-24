@@ -49,3 +49,5 @@ Short records of why the project is built the way it is. Add a row when a decisi
 - **P15: A registered phone number gets an explicit "already has an account" response at sign-up.** We accept the small enumeration risk, limited by the per-IP and per-phone caps.
 
 - **P16: The refresh token lives in an httpOnly, SameSite=Strict cookie scoped to /api/auth, valid for 30 days, rotated on every use.** A replay outside the 10 s grace window revokes all of that user's tokens. Revisit in Phase 10: Strict only works if the web app and the API share a site, so we'll serve them under one domain or change this deliberately.
+
+- **P17: A password reset uses the OTP engine and returns a 10-minute, single-use token bound to the current password hash. Resetting ends all sessions. A reset request for an unknown number gets the neutral success answer.**
