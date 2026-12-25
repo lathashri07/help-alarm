@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
  */
 export const EVENTS = Object.freeze({
   USER_DELETED: 'UserDeleted',
+  USER_REGISTERED: 'UserRegistered',
   CONTACT_ADDED: 'ContactAdded',
   CONTACT_OPTED_OUT: 'ContactOptedOut',
   ALERT_CREATED: 'AlertCreated',

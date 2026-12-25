@@ -17,10 +17,15 @@ export const otpVerifyBody = z.object({
   code: z.string().regex(/^\d{6}$/, 'The code has 6 digits.'),
 });
 
+export const CURRENT_PRIVACY_VERSION = '1';
+
 export const registerBody = z.object({
   signupToken: z.string().min(1),
   name: z.string().trim().min(1, 'Enter your name.').max(80),
   password: passwordSchema,
+  privacyVersion: z.literal(CURRENT_PRIVACY_VERSION, {
+    errorMap: () => ({ message: 'Accept the Privacy Notice and Terms to continue.' }),
+  }),
 });
 
 export const resetPasswordBody = z.object({

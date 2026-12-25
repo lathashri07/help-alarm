@@ -1,6 +1,8 @@
 import {
   AppError,
   clock,
+  events,
+  EVENTS,
   getSmsProvider,
   signAccessToken,
   signPurposeToken,
@@ -153,7 +155,7 @@ export async function verifyOtp({ phone, purpose, code }) {
   return { signupToken: signPurposeToken('signup', phone, SIGNUP_TOKEN_TTL) };
 }
 
-export async function register({ signupToken, name, password }) {
+export async function register({ signupToken, name, password, privacyVersion }) {
   let phone;
   try {
     phone = verifyPurposeToken('signup', signupToken).sub;
@@ -175,6 +177,7 @@ export async function register({ signupToken, name, password }) {
       throw new AppError(409, 'PHONE_TAKEN', 'This number already has an account.');
     throw err;
   }
+  events.emit(EVENTS.USER_REGISTERED, { userId: user.id, privacyVersion, at: clock.now() });
   return startSession(user);
 }
 

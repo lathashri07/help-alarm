@@ -125,6 +125,7 @@ describe('forgot password', () => {
       signupToken: resetToken,
       name: 'X',
       password: 'correct horse',
+      privacyVersion: '1',
     });
     expect(reg.status).toBe(401);
   });

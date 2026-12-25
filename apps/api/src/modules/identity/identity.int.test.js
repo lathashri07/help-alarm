@@ -2,6 +2,8 @@ import request from 'supertest';
 import { buildApp } from '../../app.js';
 import {
   disconnectDb,
+  events,
+  EVENTS,
   getDb,
   getSmsProvider,
   resetClock,
@@ -23,14 +25,24 @@ const post = (path, body) => request(app).post(`/api/auth${path}`).send(body);
 const requestOtp = (phone = PHONE) => post('/otp/request', { phone, purpose: 'SIGNUP' });
 const verify = (code, phone = PHONE) => post('/otp/verify', { phone, purpose: 'SIGNUP', code });
 const register = (signupToken, extra = {}) =>
-  post('/register', { signupToken, name: 'Asha', password: 'correct horse', ...extra });
+  post('/register', {
+    signupToken,
+    name: 'Asha',
+    password: 'correct horse',
+    privacyVersion: '1',
+    ...extra,
+  });
 
 async function verifiedToken() {
   await requestOtp();
   return (await verify(lastCode())).body.signupToken;
 }
 
+const registered = [];
+events.on(EVENTS.USER_REGISTERED, (payload) => registered.push(payload));
+
 beforeEach(async () => {
+  registered.length = 0;
   await resetDb();
   getSmsProvider().sent.length = 0;
   now = new Date('2026-12-22T10:00:00Z');
@@ -158,5 +170,18 @@ describe('register', () => {
     const again = await register(token);
     expect(again.status).toBe(409);
     expect(await getDb().user.count()).toBe(1);
+  });
+
+  it('requires the privacy notice to be accepted', async () => {
+    const res = await register(await verifiedToken(), { privacyVersion: undefined });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.privacyVersion).toBeDefined();
+  });
+
+  it('announces the new user so History can record the consent', async () => {
+    const res = await register(await verifiedToken());
+    expect(registered).toEqual([
+      expect.objectContaining({ userId: res.body.user.id, privacyVersion: '1' }),
+    ]);
   });
 });

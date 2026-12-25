@@ -16,7 +16,7 @@ export async function signUp(
     .send({ phone, purpose: 'SIGNUP', code });
   const res = await agent
     .post('/api/auth/register')
-    .send({ signupToken: verified.body.signupToken, name, password });
+    .send({ signupToken: verified.body.signupToken, name, password, privacyVersion: '1' });
   return { agent, res, user: res.body.user, accessToken: res.body.accessToken, phone, password };
 }
 
