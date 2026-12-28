@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AuthLayout from '../../components/AuthLayout.jsx';
 import Button from '../../components/Button.jsx';
@@ -48,10 +48,12 @@ export default function CreatePasswordPage() {
 
     if (isReset) {
       await authApi.resetPassword(flow.token, password);
-      clearFlow();
-      navigate('/login', {
-        replace: true,
-        state: { notice: 'Password changed. Log in with your new password.' },
+      startTransition(() => {
+        clearFlow();
+        navigate('/login', {
+          replace: true,
+          state: { notice: 'Password changed. Log in with your new password.' },
+        });
       });
     } else {
       const data = await authApi.register({
@@ -60,9 +62,11 @@ export default function CreatePasswordPage() {
         password,
         privacyVersion: PRIVACY_VERSION,
       });
-      clearFlow();
-      startSession(data);
-      navigate('/permissions', { replace: true });
+      startTransition(() => {
+        clearFlow();
+        startSession(data);
+        navigate('/permissions', { replace: true });
+      });
     }
   });
 

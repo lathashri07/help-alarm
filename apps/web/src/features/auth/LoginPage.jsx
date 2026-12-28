@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../../components/AuthLayout.jsx';
 import Button from '../../components/Button.jsx';
@@ -29,8 +29,10 @@ export default function LoginPage() {
 
   const { busy, error, details, submit } = useSubmit(async () => {
     const data = await authApi.login(phone, password);
-    startSession(data);
-    navigate(location.state?.from?.pathname ?? '/', { replace: true });
+    startTransition(() => {
+      startSession(data);
+      navigate(location.state?.from?.pathname ?? '/', { replace: true });
+    });
   });
 
   return (
