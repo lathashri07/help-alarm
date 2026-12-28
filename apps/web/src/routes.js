@@ -32,6 +32,9 @@ export const routes = [
   { id: '6.1', path: '/c/:token', title: 'Invite', area: 'public' },
   { id: '6.2', path: '/t/:token', title: 'Live tracking', area: 'public' },
   { id: '6.3', path: '/c/:token/optout', title: 'Opt-out confirmed', area: 'public' },
+  // Not in the design yet: legal pages linked from sign-up.
+  { id: 'L.1', path: '/privacy', title: 'Privacy Notice', area: 'public' },
+  { id: 'L.2', path: '/terms', title: 'Terms', area: 'public' },
 ];
 
 export const tabs = [
